@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#070707">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="DólarUP">
@@ -1984,64 +1985,202 @@
 
 <script>
     // ==========================================
-    // CONFIGURACIÓN PWA (INSTALACIÓN EN TELÉFONO/PC)
+    // CONFIGURACIÓN PWA NATIVA (WEBAPK + OFFLINE SIN WI-FI)
     // ==========================================
     let deferredInstallPrompt = null;
 
+    function createAppIconPngDataUrl(size) {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const s = size / 512;
+
+        // Fondo redondeado oscuro
+        ctx.fillStyle = '#0d1f22';
+        ctx.beginPath();
+        if (ctx.roundRect) {
+            ctx.roundRect(0, 0, size, size, 112 * s);
+        } else {
+            ctx.rect(0, 0, size, size);
+        }
+        ctx.fill();
+
+        // Borde esmeralda sutil
+        ctx.strokeStyle = 'rgba(18, 185, 129, 0.45)';
+        ctx.lineWidth = 14 * s;
+        ctx.beginPath();
+        if (ctx.roundRect) {
+            ctx.roundRect(24 * s, 24 * s, 464 * s, 464 * s, 96 * s);
+        } else {
+            ctx.rect(24 * s, 24 * s, 464 * s, 464 * s);
+        }
+        ctx.stroke();
+
+        // Gorrito navideño rojo
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.moveTo(120 * s, 155 * s);
+        ctx.bezierCurveTo(165 * s, 65 * s, 290 * s, 60 * s, 325 * s, 145 * s);
+        ctx.closePath();
+        ctx.fill();
+
+        // Franja blanca del gorrito
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        if (ctx.roundRect) {
+            ctx.roundRect(110 * s, 140 * s, 205 * s, 32 * s, 16 * s);
+        } else {
+            ctx.rect(110 * s, 140 * s, 205 * s, 32 * s);
+        }
+        ctx.fill();
+
+        // Pompón blanco
+        ctx.beginPath();
+        ctx.arc(332 * s, 145 * s, 22 * s, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Letra "D" central
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `900 ${Math.round(245 * s)}px Inter, Arial, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText('D', 256 * s, 342 * s);
+
+        // Barra inferior verde DólarUP
+        ctx.fillStyle = '#12b981';
+        ctx.beginPath();
+        if (ctx.roundRect) {
+            ctx.roundRect(176 * s, 378 * s, 160 * s, 26 * s, 13 * s);
+        } else {
+            ctx.rect(176 * s, 378 * s, 160 * s, 26 * s);
+        }
+        ctx.fill();
+
+        return canvas.toDataURL('image/png');
+    }
+
     function setupPWA() {
         try {
-            const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-                <rect width="512" height="512" rx="112" fill="#0d1f22"/>
-                <rect x="24" y="24" width="464" height="464" rx="96" fill="none" stroke="#12b981" stroke-width="14" stroke-opacity="0.45"/>
-                <path d="M120 155 C165 65, 290 60, 325 145 Z" fill="#dc2626"/>
-                <rect x="110" y="140" width="205" height="32" rx="16" fill="#ffffff"/>
-                <circle cx="332" cy="145" r="22" fill="#ffffff"/>
-                <text x="256" y="335" font-family="Arial, sans-serif" font-weight="900" font-size="245" fill="#ffffff" text-anchor="middle">D</text>
-                <rect x="176" y="375" width="160" height="26" rx="13" fill="#12b981"/>
-            </svg>`;
-            const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+            // Chrome Android exige iconos PNG reales (192x192 y 512x512) para generar WebAPK nativa sin el badge de Chrome
+            const icon192 = createAppIconPngDataUrl(192);
+            const icon512 = createAppIconPngDataUrl(512);
+
+            document.querySelectorAll('link[rel="manifest"], link[rel="apple-touch-icon"], link[rel="icon"]').forEach(el => el.remove());
 
             const appleIcon = document.createElement('link');
             appleIcon.rel = 'apple-touch-icon';
-            appleIcon.href = iconUrl;
+            appleIcon.sizes = '192x192';
+            appleIcon.href = icon192;
             document.head.appendChild(appleIcon);
 
             const favIcon = document.createElement('link');
             favIcon.rel = 'icon';
-            favIcon.href = iconUrl;
+            favIcon.type = 'image/png';
+            favIcon.sizes = '192x192';
+            favIcon.href = icon192;
             document.head.appendChild(favIcon);
 
+            const pageUrl = new URL(window.location.href);
+            const cleanStartUrl = pageUrl.origin + pageUrl.pathname;
+            const cleanScope = pageUrl.origin + pageUrl.pathname.replace(/[^/]*$/, '');
+
             const manifest = {
-                name: 'DólarUP | Calculadora de Divisas',
+                id: cleanStartUrl,
+                name: 'DólarUP',
                 short_name: 'DólarUP',
-                description: 'Calculadora de divisas y tasas BCV en tiempo real',
-                start_url: window.location.href,
+                description: 'Calculadora de divisas y tasas BCV con soporte sin conexión',
+                start_url: cleanStartUrl,
+                scope: cleanScope,
                 display: 'standalone',
+                display_override: ['standalone', 'minimal-ui'],
                 background_color: '#070707',
                 theme_color: '#070707',
                 orientation: 'portrait',
+                categories: ['finance', 'utilities'],
                 icons: [
-                    { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
-                    { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+                    { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any' },
+                    { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+                    { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any' },
+                    { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'maskable' }
                 ]
             };
 
-            const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+            // Data URL en lugar de blob: para que Chrome Android valide el manifest al generar el paquete instalable
+            const manifestDataUrl = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
             const manifestLink = document.createElement('link');
             manifestLink.rel = 'manifest';
-            manifestLink.href = URL.createObjectURL(manifestBlob);
+            manifestLink.href = manifestDataUrl;
             document.head.appendChild(manifestLink);
 
+            // Service Worker con caché offline completa para funcionar sin Wi-Fi ni datos
             if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
                 const swCode = `
-                    self.addEventListener('install', (e) => self.skipWaiting());
-                    self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
-                    self.addEventListener('fetch', (e) => {
-                        e.respondWith(fetch(e.request).catch(() => new Response('Offline')));
+                    const CACHE_NAME = 'dolarup-offline-v2';
+                    const APP_SHELL_URL = ${JSON.stringify(cleanStartUrl)};
+
+                    self.addEventListener('install', (event) => {
+                        event.waitUntil(
+                            caches.open(CACHE_NAME).then((cache) => {
+                                return cache.addAll([APP_SHELL_URL]).catch(() => {});
+                            }).then(() => self.skipWaiting())
+                        );
+                    });
+
+                    self.addEventListener('activate', (event) => {
+                        event.waitUntil(
+                            caches.keys().then((keys) =>
+                                Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+                            ).then(() => self.clients.claim())
+                        );
+                    });
+
+                    self.addEventListener('fetch', (event) => {
+                        if (event.request.method !== 'GET') return;
+                        const reqUrl = new URL(event.request.url);
+
+                        // Navegación principal: Network-First con respaldo inmediato en caché offline
+                        if (event.request.mode === 'navigate') {
+                            event.respondWith(
+                                fetch(event.request)
+                                    .then((networkRes) => {
+                                        if (networkRes && networkRes.ok) {
+                                            const clone = networkRes.clone();
+                                            caches.open(CACHE_NAME).then((cache) => cache.put(APP_SHELL_URL, clone));
+                                        }
+                                        return networkRes;
+                                    })
+                                    .catch(() => caches.match(APP_SHELL_URL).then((cached) => cached || caches.match(event.request)))
+                            );
+                            return;
+                        }
+
+                        // Recursos estáticos (Tailwind CDN, fuentes, scripts): Cache-First + actualización en segundo plano
+                        if (reqUrl.origin === self.location.origin ||
+                            reqUrl.hostname.includes('tailwindcss.com') ||
+                            reqUrl.hostname.includes('googleapis.com') ||
+                            reqUrl.hostname.includes('gstatic.com')) {
+                            event.respondWith(
+                                caches.match(event.request).then((cached) => {
+                                    const networkFetch = fetch(event.request).then((networkRes) => {
+                                        if (networkRes && (networkRes.ok || networkRes.type === 'opaque')) {
+                                            const clone = networkRes.clone();
+                                            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+                                        }
+                                        return networkRes;
+                                    }).catch(() => cached);
+                                    return cached || networkFetch;
+                                })
+                            );
+                        }
                     });
                 `;
-                const swBlob = new Blob([swCode], { type: 'application/javascript' });
-                navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+                const swDataUrl = 'data:application/javascript;charset=utf-8,' + encodeURIComponent(swCode);
+                navigator.serviceWorker.register(swDataUrl, { scope: cleanScope }).catch(() => {
+                    // Fallback si el servidor bloquea data: URL para Service Worker
+                    const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                    navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+                });
             }
         } catch (err) {}
     }
@@ -2057,11 +2196,11 @@
             deferredInstallPrompt.prompt();
             const { outcome } = await deferredInstallPrompt.userChoice;
             if (outcome === 'accepted') {
-                showToast('¡Instalando DólarUP en tu dispositivo!');
+                showToast('¡Instalando DólarUP como app en tu dispositivo!');
             }
             deferredInstallPrompt = null;
         } else {
-            showToast('Abre el menú de tu navegador y pulsa "Instalar app" o "Agregar a inicio"');
+            showToast('En Chrome pulsa ⋮ → "Instalar aplicación" (elimina el acceso directo anterior si ya lo tenías)');
         }
     }
 
@@ -4109,7 +4248,7 @@
         updateAllCalculators();
         saveSessionState();
         closeAllOverlays();
-        showToast(`Tasa personalizada fijada: ${val.toFixed(2)} Bs`);
+        showToast(`Tasa fijada en ${formatBs(val)} Bs`);
     }
 
     function toggleWeekendRate() {
@@ -4117,24 +4256,20 @@
         updateRateUI();
         updateAllCalculators();
         saveSessionState();
-        showToast(state.weekendMode ? 'Tasa fin de semana activada' : 'Tasa hábil activada');
+        showToast(state.weekendMode ? 'Tasa fin de semana activada' : 'Tasa oficial activada');
     }
 
     function updateRateUI() {
-        const rate = getActiveRate();
-        const headerText = document.getElementById('header-rate-text');
-        const headerIcon = document.getElementById('header-rate-icon');
-        const weekendToggle = document.getElementById('toggle-weekend-rate');
-        if (weekendToggle) weekendToggle.checked = state.weekendMode;
+        const currentRate = getActiveRate();
+        document.getElementById('header-rate-text').textContent = `${formatBs(currentRate)} Bs`;
 
-        headerText.textContent = `${rate.toFixed(2)} Bs`;
-
+        const iconContainer = document.getElementById('header-rate-icon');
         if (state.selectedRateKey === 'USDT') {
-            headerIcon.innerHTML = `<div class="w-5 h-5 rounded-full bg-[#26a17b] flex items-center justify-center text-white font-bold text-xs">₮</div>`;
+            iconContainer.innerHTML = `<div class="w-5 h-5 rounded-full bg-[#26a17b] flex items-center justify-center text-white font-bold text-xs">₮</div>`;
         } else if (state.selectedRateKey === 'CUSTOM') {
-            headerIcon.innerHTML = `<div class="w-5 h-5 rounded-full bg-amber-500 flex items-center justify-center text-black font-bold text-xs">★</div>`;
+            iconContainer.innerHTML = `<div class="w-5 h-5 rounded-full bg-amber-500 flex items-center justify-center text-zinc-950 font-black text-xs">$</div>`;
         } else {
-            headerIcon.innerHTML = `
+            iconContainer.innerHTML = `
                 <svg viewBox="0 0 24 24" class="w-5 h-5">
                     <circle cx="12" cy="12" r="12" fill="#cf142b"/>
                     <path d="M4 16 C8 8, 16 8, 20 14" stroke="#ffcc00" stroke-width="3" fill="none"/>
@@ -4143,138 +4278,93 @@
         }
 
         ['USD_BCV', 'EUR_BCV', 'USDT'].forEach(key => {
-            const valEl = document.getElementById(`val-${key}`);
-            const cardEl = document.getElementById(`rate-card-${key}`);
-            const displayVal = state.weekendMode ? RATES[key].weekendValue : RATES[key].value;
-            valEl.textContent = `${displayVal.toFixed(2)} Bs`;
+            const val = state.weekendMode ? RATES[key].weekendValue : RATES[key].value;
+            document.getElementById(`val-${key}`).textContent = `${val.toFixed(2)} Bs`;
 
+            const card = document.getElementById(`rate-card-${key}`);
             if (state.selectedRateKey === key) {
-                cardEl.className = 'stagger-item p-3 rounded-xl flex items-center justify-between cursor-pointer transition-all bg-[#1c3879] border border-blue-400/50 text-white';
+                card.style.backgroundColor = '#1c3879';
+                card.style.borderColor = '#60a5fa';
+                card.style.color = '#ffffff';
             } else {
-                cardEl.className = 'stagger-item p-3 rounded-xl flex items-center justify-between cursor-pointer transition-all';
-                cardEl.style.backgroundColor = 'var(--bg-app)';
-                cardEl.style.borderColor = 'var(--border-color)';
+                card.style.backgroundColor = 'var(--bg-app)';
+                card.style.borderColor = 'var(--border-color)';
+                card.style.color = 'var(--text-primary)';
             }
         });
     }
 
+    function copyRateValue(key) {
+        const val = state.weekendMode ? RATES[key].weekendValue : RATES[key].value;
+        copyToClipboard(val.toFixed(2).replace('.', ','), `Tasa ${RATES[key].label} copiada`);
+    }
+
+    function copyConvertedResult(idx) {
+        const text = document.getElementById(`calc-converted-${idx}`).textContent.trim();
+        copyToClipboard(text, `Copiado: ${text}`);
+    }
+
     // ==========================================
-    // TEMAS, CREADOR Y CONTRASTE AUTOMÁTICO POR IMAGEN
+    // GESTIÓN DE TEMAS, CREADOR Y CONTRASTE POR IMAGEN
     // ==========================================
     function hexToRgb(hex) {
-        const clean = (hex || '#070707').replace('#', '');
-        const full = clean.length === 3
-            ? clean.split('').map(c => c + c).join('')
-            : clean.padEnd(6, '0').slice(0, 6);
-        const num = parseInt(full, 16);
-        return {
-            r: (num >> 16) & 255,
-            g: (num >> 8) & 255,
-            b: num & 255
-        };
+        const clean = hex.replace('#', '');
+        const num = parseInt(clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean, 16);
+        return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
     }
 
-    function rgbToHex(r, g, b) {
-        const clamp = (n) => Math.max(0, Math.min(255, Math.round(n)));
-        return '#' + [clamp(r), clamp(g), clamp(b)].map(x => x.toString(16).padStart(2, '0')).join('');
-    }
-
-    function getLuminance(hex) {
-        const { r, g, b } = hexToRgb(hex);
-        const srgb = [r, g, b].map(v => {
-            const val = v / 255;
-            return val <= 0.03928 ? val / 12.92 : Math.pow((val + 0.055) / 1.055, 2.4);
+    function getLuminance({ r, g, b }) {
+        const a = [r, g, b].map(v => {
+            v /= 255;
+            return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
         });
-        return 0.2126 * srgb[0] + 0.7152 * srgb[1] + 0.0722 * srgb[2];
+        return a[0] * 0.2126 + a[1] * 0.7152 + a[2] * 0.0722;
     }
 
-    function syncQuickThemeLabel() {
-        const label = document.getElementById('quick-theme-label');
-        const notasMenuLabel = document.getElementById('notas-quick-theme-label');
-        const notasPillLabel = document.getElementById('notas-theme-pill-label');
-
-        let text = 'Oscuro';
-        if (state.currentTheme === 'clasico' && state.isLightClassic) {
-            text = 'Claro';
-        } else if (state.currentTheme === 'clasico') {
-            text = 'Oscuro';
-        } else if (state.currentTheme === 'navidad') {
-            text = 'Navidad 🎄';
-        } else if (state.currentTheme === 'custom') {
-            text = state.activeCustomTheme?.name || 'Propio';
-        } else {
-            text = state.currentTheme.charAt(0).toUpperCase() + state.currentTheme.slice(1);
-        }
-
-        if (label) label.textContent = text;
-        if (notasMenuLabel) notasMenuLabel.textContent = text;
-        if (notasPillLabel) {
-            notasPillLabel.textContent = state.currentTheme === 'clasico' ? 'Clásico' : text;
-        }
-    }
-
-    function applyCustomPalette({ name, bg, accent, btn, imageDataUrl = null }) {
+    function applyCustomThemePalette(palette) {
         const root = document.documentElement;
-        const bgIsLight = getLuminance(bg) > 0.42;
-        const accentIsLight = getLuminance(accent) > 0.48;
-        const btnIsLight = getLuminance(btn) > 0.42;
+        root.removeAttribute('data-theme');
 
-        const { r: br, g: bgG, b: bb } = hexToRgb(bg);
-        const { r: ar, g: ag, b: ab } = hexToRgb(accent);
-        const { r: tr, g: tg, b: tb } = hexToRgb(btn);
+        const bgRgb = hexToRgb(palette.bg);
+        const accentRgb = hexToRgb(palette.accent);
+        const btnRgb = hexToRgb(palette.btn);
 
-        const surfaceRgba = bgIsLight
-            ? `rgba(${Math.min(255, tr + 12)}, ${Math.min(255, tg + 12)}, ${Math.min(255, tb + 12)}, 0.86)`
-            : `rgba(${tr}, ${tg}, ${tb}, 0.84)`;
+        const isLightBg = getLuminance(bgRgb) > 0.45;
+        const isLightAccent = getLuminance(accentRgb) > 0.5;
+        const isLightBtn = getLuminance(btnRgb) > 0.45;
 
-        const btnNumRgba = btnIsLight
-            ? `rgba(${tr}, ${tg}, ${tb}, 0.92)`
-            : `rgba(${tr}, ${tg}, ${tb}, 0.86)`;
+        root.style.setProperty('--bg-app', palette.bg);
+        root.style.setProperty('--bg-surface', isLightBg ? 'rgba(255, 255, 255, 0.88)' : 'rgba(14, 16, 22, 0.86)');
+        root.style.setProperty('--border-color', isLightBg ? 'rgba(0, 0, 0, 0.14)' : 'rgba(255, 255, 255, 0.16)');
+        root.style.setProperty('--text-primary', isLightBg ? '#0f172a' : '#ffffff');
+        root.style.setProperty('--text-secondary', isLightBg ? '#475569' : '#cbd5e1');
 
-        root.setAttribute('data-theme', 'custom');
-        root.style.setProperty('--bg-app', bg);
-        root.style.setProperty('--bg-surface', surfaceRgba);
-        root.style.setProperty('--bg-surface-hover', surfaceRgba);
-        root.style.setProperty('--border-color', bgIsLight ? 'rgba(15, 23, 42, 0.16)' : 'rgba(255, 255, 255, 0.16)');
-        root.style.setProperty('--text-primary', bgIsLight ? '#0f172a' : '#f8fafc');
-        root.style.setProperty('--text-secondary', bgIsLight ? '#475569' : '#cbd5e1');
-        root.style.setProperty('--btn-num-bg', btnNumRgba);
-        root.style.setProperty('--btn-num-text', btnIsLight ? '#0f172a' : '#ffffff');
-        root.style.setProperty('--btn-op-bg', `rgba(${ar}, ${ag}, ${ab}, 0.24)`);
-        root.style.setProperty('--btn-op-text', bgIsLight ? '#0f172a' : '#ffffff');
-        root.style.setProperty('--btn-plus-bg', `rgba(${ar}, ${ag}, ${ab}, 0.32)`);
-        root.style.setProperty('--btn-plus-text', bgIsLight ? '#0f172a' : '#ffffff');
-        root.style.setProperty('--accent-bg', accent);
-        root.style.setProperty('--accent-glow', `rgba(${ar}, ${ag}, ${ab}, 0.42)`);
-        root.style.setProperty('--accent-text', accentIsLight ? '#090d16' : '#ffffff');
+        root.style.setProperty('--btn-num-bg', palette.btn);
+        root.style.setProperty('--btn-num-text', isLightBtn ? '#0f172a' : '#ffffff');
+        root.style.setProperty('--accent-bg', palette.accent);
+        root.style.setProperty('--accent-text', isLightAccent ? '#090d16' : '#ffffff');
+        root.style.setProperty('--accent-glow', `rgba(${accentRgb.r}, ${accentRgb.g}, ${accentRgb.b}, 0.4)`);
 
-        if (imageDataUrl) {
-            const overlay = bgIsLight
-                ? `linear-gradient(180deg, rgba(${br}, ${bgG}, ${bb}, 0.72), rgba(${br}, ${bgG}, ${bb}, 0.82))`
-                : `linear-gradient(180deg, rgba(${br}, ${bgG}, ${bb}, 0.68), rgba(${br}, ${bgG}, ${bb}, 0.82))`;
-            root.style.setProperty('--bg-pattern', `${overlay}, url("${imageDataUrl}")`);
+        if (palette.imageDataUrl) {
+            const overlay = isLightBg
+                ? 'linear-gradient(rgba(255,255,255,0.42), rgba(255,255,255,0.52))'
+                : 'linear-gradient(rgba(5,7,12,0.52), rgba(5,7,12,0.62))';
+            root.style.setProperty('--bg-pattern', `${overlay}, url("${palette.imageDataUrl}")`);
         } else {
-            root.style.setProperty('--bg-pattern', `radial-gradient(circle at 80% 15%, rgba(${ar}, ${ag}, ${ab}, 0.22) 0%, transparent 50%)`);
+            root.style.setProperty('--bg-pattern', `radial-gradient(circle at 20% 15%, rgba(${accentRgb.r}, ${accentRgb.g}, ${accentRgb.b}, 0.22) 0%, transparent 50%)`);
         }
 
         state.currentTheme = 'custom';
-        state.activeCustomTheme = { name: name || 'Tema Propio', bg, accent, btn, imageDataUrl };
-
-        document.querySelectorAll('.theme-option-card').forEach(c => {
-            c.classList.remove('border-2', 'border-emerald-500');
-            c.classList.add('border', 'border-transparent');
-        });
-
-        syncQuickThemeLabel();
+        state.activeCustomTheme = palette;
+        updateThemePillLabel(palette.name || 'Personalizado');
+        saveSessionState();
     }
 
-    function clearInlineCustomVars() {
+    function resetInlineThemeVars() {
         const root = document.documentElement;
         const props = [
-            '--bg-app', '--bg-surface', '--bg-surface-hover', '--border-color',
-            '--text-primary', '--text-secondary', '--btn-num-bg', '--btn-num-text',
-            '--btn-op-bg', '--btn-op-text', '--btn-plus-bg', '--btn-plus-text',
-            '--accent-bg', '--accent-glow', '--accent-text', '--bg-pattern'
+            '--bg-app', '--bg-surface', '--border-color', '--text-primary', '--text-secondary',
+            '--btn-num-bg', '--btn-num-text', '--accent-bg', '--accent-text', '--accent-glow', '--bg-pattern'
         ];
         props.forEach(p => root.style.removeProperty(p));
     }
@@ -4283,70 +4373,56 @@
         const bg = document.getElementById('custom-theme-bg').value;
         const accent = document.getElementById('custom-theme-accent').value;
         const btn = document.getElementById('custom-theme-btn').value;
-        const existingImg = state.activeCustomTheme?.imageDataUrl || null;
-        applyCustomPalette({
-            name: document.getElementById('custom-theme-name').value.trim() || 'Tema Propio',
-            bg,
-            accent,
-            btn,
-            imageDataUrl: existingImg
-        });
-        saveSessionState();
+        const existingImg = state.activeCustomTheme ? state.activeCustomTheme.imageDataUrl : null;
+        applyCustomThemePalette({ name: 'Personalizado', bg, accent, btn, imageDataUrl: existingImg });
     }
 
     function handleThemeImageUpload(event) {
-        const file = event.target.files?.[0];
+        const file = event.target.files[0];
         if (!file) return;
 
         const reader = new FileReader();
-        reader.onload = (e) => {
+        reader.onload = function(e) {
             const img = new Image();
-            img.onload = async () => {
+            img.onload = async function() {
                 const canvas = document.createElement('canvas');
-                const maxW = 900;
-                const scale = Math.min(1, maxW / img.width);
-                canvas.width = Math.max(1, Math.round(img.width * scale));
-                canvas.height = Math.max(1, Math.round(img.height * scale));
                 const ctx = canvas.getContext('2d');
+                const maxDim = 720;
+                const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+                canvas.width = Math.round(img.width * scale);
+                canvas.height = Math.round(img.height * scale);
                 ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
                 const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.82);
 
                 const sampleData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-                let sumR = 0, sumG = 0, sumB = 0, count = 0;
-                let bestSat = -1, accR = 18, accG = 185, accB = 129;
+                let rSum = 0, gSum = 0, bSum = 0, count = 0;
+                let bestSatR = 18, bestSatG = 185, bestSatB = 129, maxSat = -1;
 
-                for (let i = 0; i < sampleData.length; i += 16) {
+                for (let i = 0; i < sampleData.length; i += 40) {
                     const r = sampleData[i];
                     const g = sampleData[i + 1];
                     const b = sampleData[i + 2];
-                    sumR += r; sumG += g; sumB += b; count++;
+                    rSum += r; gSum += g; bSum += b; count++;
 
                     const maxC = Math.max(r, g, b);
                     const minC = Math.min(r, g, b);
-                    const sat = maxC - minC;
-                    const lum = (0.299 * r + 0.587 * g + 0.114 * b);
-                    if (sat > bestSat && lum > 45 && lum < 230) {
-                        bestSat = sat;
-                        accR = r; accG = g; accB = b;
+                    const sat = maxC === 0 ? 0 : (maxC - minC) / maxC;
+                    if (sat > maxSat && maxC > 70 && maxC < 245) {
+                        maxSat = sat;
+                        bestSatR = r; bestSatG = g; bestSatB = b;
                     }
                 }
 
-                const avgR = sumR / Math.max(1, count);
-                const avgG = sumG / Math.max(1, count);
-                const avgB = sumB / Math.max(1, count);
-                const avgHex = rgbToHex(avgR, avgG, avgB);
-                const isBrightImg = getLuminance(avgHex) > 0.45;
+                const avgR = Math.round(rSum / count);
+                const avgG = Math.round(gSum / count);
+                const avgB = Math.round(bSum / count);
+                const toHex = (n) => n.toString(16).padStart(2, '0');
 
-                const bgHex = isBrightImg
-                    ? rgbToHex(avgR * 0.85 + 35, avgG * 0.85 + 35, avgB * 0.85 + 35)
-                    : rgbToHex(avgR * 0.35, avgG * 0.35, avgB * 0.35);
-
-                const btnHex = isBrightImg
-                    ? rgbToHex(Math.min(255, avgR * 0.92 + 20), Math.min(255, avgG * 0.92 + 20), Math.min(255, avgB * 0.92 + 20))
-                    : rgbToHex(avgR * 0.52 + 14, avgG * 0.52 + 14, avgB * 0.52 + 14);
-
-                const accentHex = rgbToHex(accR, accG, accB);
+                const bgHex = `#${toHex(avgR)}${toHex(avgG)}${toHex(avgB)}`;
+                const accentHex = `#${toHex(bestSatR)}${toHex(bestSatG)}${toHex(bestSatB)}`;
+                const isDark = getLuminance({ r: avgR, g: avgG, b: avgB }) <= 0.45;
+                const btnHex = isDark ? '#141923' : '#f1f5f9';
 
                 document.getElementById('custom-theme-bg').value = bgHex;
                 document.getElementById('custom-theme-accent').value = accentHex;
@@ -4357,8 +4433,8 @@
                     dataUrl: compressedDataUrl
                 });
 
-                applyCustomPalette({
-                    name: document.getElementById('custom-theme-name').value.trim() || 'Imagen Propia',
+                applyCustomThemePalette({
+                    name: 'Imagen Propia',
                     bg: bgHex,
                     accent: accentHex,
                     btn: btnHex,
@@ -4366,11 +4442,9 @@
                 });
 
                 const statusEl = document.getElementById('theme-image-status');
-                statusEl.textContent = `✓ Contraste ${isBrightImg ? 'Claro' : 'Oscuro'} aplicado automáticamente desde la imagen`;
+                statusEl.textContent = `Contraste ${isDark ? 'oscuro' : 'claro'} aplicado desde la imagen.`;
                 statusEl.classList.remove('hidden');
-
-                saveSessionState();
-                showToast('Tema y contraste adaptados a tu imagen');
+                showToast('Tema y contraste generados desde tu imagen');
             };
             img.src = e.target.result;
         };
@@ -4381,30 +4455,24 @@
         await deleteAttachmentFromDB('__custom_theme_bg_image__');
         if (state.activeCustomTheme) {
             state.activeCustomTheme.imageDataUrl = null;
-            applyCustomPalette(state.activeCustomTheme);
+            applyCustomThemePalette(state.activeCustomTheme);
         }
-        const statusEl = document.getElementById('theme-image-status');
-        if (statusEl) statusEl.classList.add('hidden');
-        saveSessionState();
-        showToast('Imagen de fondo eliminada');
+        document.getElementById('theme-image-status').classList.add('hidden');
+        showToast('Imagen de fondo removida');
     }
 
     function saveCustomTheme() {
-        const name = document.getElementById('custom-theme-name').value.trim() || `Tema ${state.customThemes.length + 1}`;
+        const nameInput = document.getElementById('custom-theme-name');
+        const name = nameInput.value.trim() || `Tema ${state.customThemes.length + 1}`;
         const bg = document.getElementById('custom-theme-bg').value;
         const accent = document.getElementById('custom-theme-accent').value;
         const btn = document.getElementById('custom-theme-btn').value;
-        const imageDataUrl = state.activeCustomTheme?.imageDataUrl || null;
+        const imageDataUrl = state.activeCustomTheme ? state.activeCustomTheme.imageDataUrl : null;
 
-        const existingIdx = state.customThemes.findIndex(t => t.name.toLowerCase() === name.toLowerCase());
-        const item = { name, bg, accent, btn };
-        if (existingIdx >= 0) {
-            state.customThemes[existingIdx] = item;
-        } else {
-            state.customThemes.unshift(item);
-        }
-
-        applyCustomPalette({ ...item, imageDataUrl });
+        const themeObj = { name, bg, accent, btn, imageDataUrl };
+        state.customThemes.push(themeObj);
+        applyCustomThemePalette(themeObj);
+        nameInput.value = '';
         renderCustomThemesList();
         saveSessionState();
         showToast(`Tema "${name}" guardado`);
@@ -4413,13 +4481,9 @@
     function renderCustomThemesList() {
         const container = document.getElementById('saved-custom-themes-list');
         if (!container) return;
-        if (state.customThemes.length === 0) {
-            container.innerHTML = '';
-            return;
-        }
         container.innerHTML = state.customThemes.map((t, idx) => `
             <button onclick="applySavedCustomTheme(${idx})"
-                class="px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1.5 border transition-transform active:scale-95"
+                class="px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1.5 border"
                 style="background-color: var(--bg-surface); border-color: var(--border-color);">
                 <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${t.accent};"></span>
                 <span>${t.name}</span>
@@ -4429,19 +4493,21 @@
 
     function applySavedCustomTheme(idx) {
         const t = state.customThemes[idx];
-        if (!t) return;
-        document.getElementById('custom-theme-bg').value = t.bg;
-        document.getElementById('custom-theme-accent').value = t.accent;
-        document.getElementById('custom-theme-btn').value = t.btn;
-        document.getElementById('custom-theme-name').value = t.name;
-        applyCustomPalette({ ...t, imageDataUrl: state.activeCustomTheme?.imageDataUrl || null });
-        saveSessionState();
-        showToast(`Tema "${t.name}" activado`);
+        if (t) {
+            applyCustomThemePalette(t);
+            showToast(`Tema "${t.name}" aplicado`);
+        }
+    }
+
+    function updateThemePillLabel(label) {
+        const el = document.getElementById('notas-theme-pill-label');
+        if (el) el.textContent = label;
     }
 
     function setTheme(themeName, silent = false) {
-        clearInlineCustomVars();
         state.currentTheme = themeName;
+        state.activeCustomTheme = null;
+        resetInlineThemeVars();
         const root = document.documentElement;
 
         if (themeName === 'clasico') {
@@ -4455,86 +4521,42 @@
         }
 
         document.querySelectorAll('.theme-option-card').forEach(card => {
-            card.classList.remove('border-2', 'border-emerald-500');
-            card.classList.add('border', 'border-transparent');
+            card.style.borderColor = 'transparent';
+            card.classList.remove('border-2');
         });
         const activeCard = document.getElementById(`theme-card-${themeName}`);
         if (activeCard) {
-            activeCard.classList.remove('border', 'border-transparent');
-            activeCard.classList.add('border-2', 'border-emerald-500');
+            activeCard.classList.add('border-2');
+            activeCard.style.borderColor = '#12b981';
         }
 
-        syncQuickThemeLabel();
-        saveSessionState();
+        const labelMap = {
+            clasico: state.isLightClassic ? 'Claro' : 'Oscuro',
+            navidad: 'Navidad',
+            universo: 'Universo',
+            tropical: 'Tropical',
+            venezuela: 'Venezuela',
+            montana: 'Montaña',
+            frutiger: 'Frutiger',
+            dreamcore: 'Dreamcore',
+            cyberpunk: 'Cyberpunk'
+        };
+        const currentLabel = labelMap[themeName] || 'Clásico';
+        document.getElementById('quick-theme-label').textContent = currentLabel;
+        const notasQuickLabel = document.getElementById('notas-quick-theme-label');
+        if (notasQuickLabel) notasQuickLabel.textContent = currentLabel;
+        updateThemePillLabel(currentLabel);
 
+        saveSessionState();
         if (!silent) {
             closeAllOverlays();
-            showToast(`Tema ${themeName.charAt(0).toUpperCase() + themeName.slice(1)} aplicado`);
+            showToast(`Tema ${currentLabel} aplicado`);
         }
     }
 
     function toggleQuickLightDark() {
-        clearInlineCustomVars();
-        if (state.currentTheme !== 'clasico') {
-            state.currentTheme = 'clasico';
-            state.isLightClassic = true;
-        } else {
-            state.isLightClassic = !state.isLightClassic;
-        }
-        setTheme('clasico', true);
-        closeAllOverlays();
-        showToast(state.isLightClassic ? 'Tema Clásico Claro navideño activado' : 'Tema Clásico Oscuro navideño activado');
-    }
-
-    // ==========================================
-    // COPIAR AL PORTAPAPELES Y COMPARTIR
-    // ==========================================
-    function copyToClipboard(text, message = 'Copiado al portapapeles') {
-        if (navigator.clipboard && window.isSecureContext) {
-            navigator.clipboard.writeText(text).then(() => showToast(message)).catch(() => fallbackCopy(text, message));
-        } else {
-            fallbackCopy(text, message);
-        }
-    }
-
-    function fallbackCopy(text, message) {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        try {
-            document.execCommand('copy');
-            showToast(message);
-        } catch (err) {
-            showToast('No se pudo copiar');
-        }
-        document.body.removeChild(ta);
-    }
-
-    function copyConvertedResult(idx) {
-        const convText = document.getElementById(`calc-converted-${idx}`).textContent.trim();
-        copyToClipboard(convText, `Copiado: ${convText}`);
-    }
-
-    function copyRateValue(rateKey) {
-        const val = state.weekendMode ? RATES[rateKey].weekendValue : RATES[rateKey].value;
-        copyToClipboard(val.toFixed(2), `Tasa ${RATES[rateKey].label} copiada: ${val.toFixed(2)}`);
-    }
-
-    function shareApp() {
-        closeAllOverlays();
-        const shareData = {
-            title: 'DólarUP',
-            text: `Calcula divisas al instante con DólarUP. Tasa BCV actual: ${getActiveRate().toFixed(2)} Bs`,
-            url: window.location.href
-        };
-        if (navigator.share) {
-            navigator.share(shareData).catch(() => {});
-        } else {
-            copyToClipboard(`${shareData.text} - ${shareData.url}`, 'Enlace de DólarUP copiado');
-        }
+        state.isLightClassic = !state.isLightClassic;
+        setTheme('clasico');
     }
 
     // ==========================================
@@ -4542,23 +4564,17 @@
     // ==========================================
     function addToHistory(calcIdx, expr, resultVal, direction) {
         const rate = getActiveRate();
-        const fxSym = getActiveCurrencySymbol();
-        const rateLabel = RATES[state.selectedRateKey].label;
-        const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-        let summary = '';
-        if (direction === 'FX_TO_BS') {
-            summary = `${fxSym}${formatFx(resultVal)} = ${formatBs(resultVal * rate)} Bs`;
-        } else {
-            summary = `${formatBs(resultVal)} Bs = ${fxSym}${formatFx(rate > 0 ? resultVal / rate : 0)}`;
-        }
+        const sym = getActiveCurrencySymbol();
+        const fxAmount = direction === 'FX_TO_BS' ? resultVal : (rate > 0 ? resultVal / rate : 0);
+        const bsAmount = direction === 'FX_TO_BS' ? resultVal * rate : resultVal;
 
         state.history.unshift({
+            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
             calcName: state.calculators[calcIdx].name,
             expr,
-            summary,
-            rateLabel,
-            time: timeStr
+            fxText: `${sym} ${formatFx(fxAmount)}`,
+            bsText: `${formatBs(bsAmount)} Bs`,
+            rateUsed: `${formatBs(rate)} Bs (${RATES[state.selectedRateKey].label})`
         });
 
         if (state.history.length > 30) state.history.pop();
@@ -4568,20 +4584,20 @@
     function renderHistory() {
         const container = document.getElementById('history-list');
         if (state.history.length === 0) {
-            container.innerHTML = `<div class="text-center py-10 text-xs opacity-60">Aún no hay operaciones guardadas en esta sesión.<br>Realiza un cálculo y presiona <b>=</b>.</div>`;
+            container.innerHTML = `<div class="text-center py-10 text-xs opacity-60">Aún no hay operaciones registradas.</div>`;
             return;
         }
         container.innerHTML = state.history.map(item => `
             <div class="p-3 rounded-2xl flex items-center justify-between" style="background-color: var(--bg-app); border: 1px solid var(--border-color);">
                 <div>
-                    <div class="text-[11px] opacity-60">${item.calcName} · ${item.expr} · ${item.time}</div>
-                    <div class="text-sm font-extrabold mt-0.5">${item.summary}</div>
-                    <div class="text-[10px] text-emerald-400 font-semibold">${item.rateLabel}</div>
+                    <div class="text-[11px] opacity-60">${item.time} · ${item.calcName} · ${item.expr}</div>
+                    <div class="text-sm font-extrabold mt-0.5">${item.fxText} <span class="opacity-50 mx-1">⇄</span> <span class="text-emerald-400">${item.bsText}</span></div>
+                    <div class="text-[10px] opacity-50 mt-0.5">Tasa: ${item.rateUsed}</div>
                 </div>
-                <button onclick="copyToClipboard('${item.summary}', 'Operación copiada')" class="p-2 rounded-xl hover:bg-white/10">
+                <button onclick="copyToClipboard('${item.bsText}', 'Monto copiado')" class="p-2 rounded-xl hover:bg-white/10">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
                     </svg>
                 </button>
             </div>
@@ -4597,40 +4613,48 @@
 
     function exportHistory() {
         if (state.history.length === 0) {
-            showToast('No hay historial para copiar');
+            showToast('No hay datos para copiar');
             return;
         }
-        const text = state.history.map(h => `• [${h.time}] ${h.summary} (${h.rateLabel})`).join('\n');
-        copyToClipboard(`Historial DólarUP:\n${text}`, 'Resumen de historial copiado');
+        const text = state.history.map(h => `[${h.time}] ${h.fxText} = ${h.bsText}`).join('\n');
+        copyToClipboard(text, 'Resumen de historial copiado');
     }
 
     function renderPastRates() {
         const container = document.getElementById('past-rates-list');
-        container.innerHTML = PAST_RATES_DATA.map((row, i) => `
-            <div class="p-3.5 rounded-2xl flex items-center justify-between" style="background-color: var(--bg-app); border: 1px solid ${i === 0 ? 'var(--accent-bg)' : 'var(--border-color)'};">
-                <div>
-                    <div class="text-xs font-bold">${row.date}</div>
-                    <div class="text-[11px] opacity-70 mt-0.5">USD: <b>${row.usd.toFixed(2)}</b> · EUR: <b>${row.eur.toFixed(2)}</b></div>
-                </div>
-                <div class="text-right">
-                    <div class="text-[11px] text-emerald-400 font-bold">USDT: ${row.usdt.toFixed(2)} Bs</div>
-                    <button onclick="useHistoricalRate(${row.usd})" class="mt-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-white/10 hover:bg-white/20">
-                        Usar USD
-                    </button>
+        container.innerHTML = PAST_RATES_DATA.map(row => `
+            <div class="p-3.5 rounded-2xl" style="background-color: var(--bg-app); border: 1px solid var(--border-color);">
+                <div class="text-xs font-bold mb-2 text-emerald-400">${row.date}</div>
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="p-2 rounded-xl" style="background-color: var(--bg-surface);">
+                        <div class="text-[10px] opacity-60">USD BCV</div>
+                        <div class="text-xs font-extrabold mt-0.5">${formatBs(row.usd)} Bs</div>
+                    </div>
+                    <div class="p-2 rounded-xl" style="background-color: var(--bg-surface);">
+                        <div class="text-[10px] opacity-60">EUR BCV</div>
+                        <div class="text-xs font-extrabold mt-0.5">${formatBs(row.eur)} Bs</div>
+                    </div>
+                    <div class="p-2 rounded-xl" style="background-color: var(--bg-surface);">
+                        <div class="text-[10px] opacity-60">USDT</div>
+                        <div class="text-xs font-extrabold mt-0.5">${formatBs(row.usdt)} Bs</div>
+                    </div>
                 </div>
             </div>
         `).join('');
     }
 
-    function useHistoricalRate(val) {
-        RATES.CUSTOM.value = val;
-        RATES.CUSTOM.weekendValue = val;
-        state.selectedRateKey = 'CUSTOM';
-        updateRateUI();
-        updateAllCalculators();
-        saveSessionState();
+    function shareApp() {
         closeAllOverlays();
-        showToast(`Tasa histórica aplicada: ${val.toFixed(2)} Bs`);
+        const shareData = {
+            title: 'DólarUP',
+            text: 'Calcula divisas al instante con DólarUP',
+            url: window.location.href
+        };
+        if (navigator.share) {
+            navigator.share(shareData).catch(() => {});
+        } else {
+            copyToClipboard(window.location.href, 'Enlace de DólarUP copiado');
+        }
     }
 
     let toastTimeout;
@@ -4643,46 +4667,44 @@
         toastTimeout = setTimeout(() => {
             toast.style.opacity = '0';
             toast.style.transform = 'translate(-50%, 16px)';
-        }, 2200);
+        }, 2300);
     }
 
-    document.addEventListener('keydown', (e) => {
-        if (state.activeAppView !== 'dolarup') return;
-        const activeTag = document.activeElement?.tagName;
-        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
-        const idx = state.activeCalcIndex;
-        if (e.key >= '0' && e.key <= '9') handleCalcKey(idx, e.key);
-        else if (e.key === '.') handleCalcKey(idx, '.');
-        else if (e.key === '+') handleCalcKey(idx, '+');
-        else if (e.key === '-') handleCalcKey(idx, '−');
-        else if (e.key === '*') handleCalcKey(idx, '×');
-        else if (e.key === '/') { e.preventDefault(); handleCalcKey(idx, '÷'); }
-        else if (e.key === 'Enter' || e.key === '=') { e.preventDefault(); handleCalcKey(idx, '='); }
-        else if (e.key === 'Backspace') handleCalcKey(idx, 'DEL');
-        else if (e.key === 'Escape') handleCalcKey(idx, 'C');
-    });
+    function copyToClipboard(text, successMsg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+        } else {
+            fallbackCopy(text, successMsg);
+        }
+    }
 
+    function fallbackCopy(text, successMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(successMsg);
+    }
+
+    // ==========================================
+    // INICIALIZACIÓN
+    // ==========================================
     window.addEventListener('DOMContentLoaded', async () => {
         setupPWA();
         restoreSessionState();
+
+        const loadedDB = await loadAttachmentsFromDB();
+        state.attachments = loadedDB.files || [];
+        if (state.activeCustomTheme && loadedDB.customBgImage) {
+            state.activeCustomTheme.imageDataUrl = loadedDB.customBgImage;
+        }
+
         buildCalculatorsDOM();
         initSwipeGestures();
-        updateAccountUI();
-        renderNovedadesModal();
 
-        const dbAssets = await loadAttachmentsFromDB();
-        state.attachments = dbAssets.files;
-
-        if (state.currentTheme === 'custom' && state.activeCustomTheme) {
-            state.activeCustomTheme.imageDataUrl = dbAssets.customBgImage;
-            document.getElementById('custom-theme-bg').value = state.activeCustomTheme.bg;
-            document.getElementById('custom-theme-accent').value = state.activeCustomTheme.accent;
-            document.getElementById('custom-theme-btn').value = state.activeCustomTheme.btn;
-            document.getElementById('custom-theme-name').value = state.activeCustomTheme.name;
-            applyCustomPalette(state.activeCustomTheme);
-        } else {
-            setTheme(state.currentTheme, true);
-        }
+        document.getElementById('toggle-weekend-rate').checked = state.weekendMode;
 
         if (state.swipeDirection === 'vertical') {
             document.getElementById('calculators-track').classList.add('vertical-mode');
@@ -4690,25 +4712,36 @@
             document.getElementById('nav-direction-badge').textContent = 'Deslizar: Arriba';
         }
 
+        if (state.currentTheme === 'custom' && state.activeCustomTheme) {
+            applyCustomThemePalette(state.activeCustomTheme);
+        } else {
+            setTheme(state.currentTheme, true);
+        }
+
+        updateAccountUI();
+        updateAdminMenuBadge();
+        renderNovedadesModal();
+        setNotasFilter(state.notasFilter);
         switchCalculator(state.activeCalcIndex);
         updateRateUI();
         updateAllCalculators();
-        updateAdminMenuBadge();
-        setNotasFilter(state.notasFilter);
 
         if (state.activeAppView === 'notas') {
             switchAppView('notas');
         }
 
-        // Actualización inmediata del BCV al abrir y cada 5 minutos para captar apenas publiquen la tasa del día siguiente
+        // Actualización inmediata al abrir y periódica cada 60 segundos para detectar al instante cuando salga el dólar BCV
         refreshRates(false);
-        setInterval(() => refreshRates(false), 5 * 60 * 1000);
+        setInterval(() => refreshRates(false), 60000);
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') {
                 refreshRates(false);
             }
         });
     });
+
+    window.addEventListener('pagehide', saveSessionState);
+    window.addEventListener('beforeunload', saveSessionState);
 </script>
 </body>
 </html>
